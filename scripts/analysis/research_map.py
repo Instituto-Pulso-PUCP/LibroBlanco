@@ -13,8 +13,8 @@ uno donde puede correr:
   export  (servidor) embeddings y temas de las unidades de las corridas
           publicadas (salidas/topics/atlas/datasets.json)
           -> salidas/topics/mapa/unidades.npz + unidades.json
-  fit     (una sola vez, donde haya scikit-learn: el servidor no lo tiene)
-          t-SNE coseno con semilla fija -> coordenadas de cada unidad;
+  fit     (una sola vez, donde haya scikit-learn y umap-learn: el servidor no
+          los tiene) UMAP coseno con semilla fija -> coordenadas de cada unidad;
           k-means sobre el plano -> sectores contiguos; nombre de cada sector
           = sus temas normalizados (etapa 04) de mayor peso
           -> salidas/topics/mapa/mapa_base.json  (EL mapa; copiar al servidor)
@@ -63,7 +63,8 @@ OUT = ROOT / "salidas" / "topics" / "atlas" / "data" / "mapa.json"
 
 SEED = 2026
 N_SECTORS = 12
-PERPLEXITY = 30
+N_NEIGHBORS = 30     # 15 deja islas lejanas y aprieta el resto; >=50 lo vuelve una mancha
+MIN_DIST = 0.3
 K_NEIGHBOURS = 15
 TOPICS_PER_UNIT = 5
 
@@ -151,14 +152,16 @@ def sector_topics(members: list[dict], n: int = 6) -> list[list]:
 
 def cmd_fit(args):
     from sklearn.cluster import KMeans
-    from sklearn.manifold import TSNE
     import sklearn
+    import umap
     data = np.load(UNITS_NPZ)
     ids, emb = [str(x) for x in data["ids"]], data["emb"]
     meta = {m["id"]: m for m in json.loads(UNITS_JSON.read_text(encoding="utf-8"))}
-    print(f"t-SNE de {len(ids)} unidades (perplejidad {args.perplexity}, semilla {SEED})...")
-    xy = TSNE(n_components=2, metric="cosine", init="pca", perplexity=args.perplexity,
-              random_state=SEED).fit_transform(emb.astype(np.float64))
+    print(f"UMAP de {len(ids)} unidades (vecinos {args.neighbors}, min_dist {args.min_dist}, "
+          f"semilla {SEED})...")
+    # Con random_state UMAP es reproducible (a costa de correr en un solo hilo).
+    xy = umap.UMAP(n_components=2, metric="cosine", n_neighbors=args.neighbors,
+                   min_dist=args.min_dist, random_state=SEED).fit_transform(emb.astype(np.float64))
     xy = (xy - xy.min(axis=0)) / (xy.max(axis=0) - xy.min(axis=0))   # 0..1
     km = KMeans(n_clusters=args.sectors, n_init=20, random_state=SEED).fit(xy)
     labels = km.labels_
@@ -175,8 +178,9 @@ def cmd_fit(args):
                         "cx": round(float(xy[idx, 0].mean()), 4), "cy": round(float(xy[idx, 1].mean()), 4),
                         "hull": convex_hull(xy[idx])})
     base = {"version": date.today().isoformat(),
-            "params": {"method": "t-SNE (coseno) + k-means sobre el plano", "perplexity": args.perplexity,
-                       "sectors": args.sectors, "seed": SEED, "sklearn": sklearn.__version__},
+            "params": {"method": "UMAP (coseno) + k-means sobre el plano", "n_neighbors": args.neighbors,
+                       "min_dist": args.min_dist, "sectors": args.sectors, "seed": SEED,
+                       "umap": umap.__version__, "sklearn": sklearn.__version__},
             "runs": sorted({(m["dataset"], m["domain"], m["run"]) for m in meta.values()}),
             "units": {ids[i]: [round(float(xy[i, 0]), 4), round(float(xy[i, 1]), 4), int(labels[i])]
                       for i in range(len(ids))},
@@ -318,7 +322,8 @@ def main():
     sub.add_parser("export").set_defaults(fn=cmd_export)
     fit = sub.add_parser("fit")
     fit.add_argument("--sectors", type=int, default=N_SECTORS)
-    fit.add_argument("--perplexity", type=float, default=PERPLEXITY)
+    fit.add_argument("--neighbors", type=int, default=N_NEIGHBORS)
+    fit.add_argument("--min-dist", type=float, default=MIN_DIST)
     fit.set_defaults(fn=cmd_fit)
     sub.add_parser("name").set_defaults(fn=cmd_name)
     sub.add_parser("place").set_defaults(fn=cmd_place)
