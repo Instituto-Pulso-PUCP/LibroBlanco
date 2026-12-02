@@ -14,6 +14,7 @@ la persona humana en el tiempo de la inteligencia artificial (15-05-2026).
     python scripts/plans/enciclica.py extract     # LLM por seccion (cache)
     python scripts/plans/enciclica.py normalize   # LLM, una llamada (cache)
     python scripts/plans/enciclica.py check       # dos modelos revisan el borrador (cache)
+    python scripts/plans/enciclica.py apply       # revision humana -> policies.csv del plan
 
 Pasos (todo en datos/plans/enciclica_mh/):
   1. parse: el HTML en sus 245 parrafos numerados, cada uno con su ruta
@@ -39,6 +40,12 @@ Pasos (todo en datos/plans/enciclica_mh/):
      (aparte de retos_borrador.xlsx, para no tocar la revision humana). No
      reemplaza la revision: ordena donde mirar primero. Las filas del Capitulo
      IV van en su propia hoja, para revisarlas a ciegas antes de verlas.
+
+  5. apply: lee la revision humana (revision_humana.json, exportada de la pagina
+     de revision) y escribe el policies.csv del plan (lb_plans.plan_csv) con
+     los retos aprobados y editados, en su seccion final, y
+     revision_reporte.md con las cifras de la revision y el acuerdo de cada
+     modelo con ella (Capitulo IV, a ciegas). Exige una decision por reto.
 
 Estructura del plan (tres niveles, como el PEDN): capitulo -> seccion de la
 enciclica -> reto. Los niveles los pone el documento; los retos, la
@@ -72,6 +79,9 @@ CACHE = PLAN_DIR / "llm_cache.json"
 CHECK_JSON = PLAN_DIR / "revision_modelos.json"
 CHECK_XLSX = PLAN_DIR / "revision_modelos.xlsx"
 CHECK_CACHE = PLAN_DIR / "revision_cache.json"
+HUMAN_REVIEW = PLAN_DIR / "revision_humana.json"
+POLICIES_CSV = PLAN_DIR / "policies.csv"          # = lb_plans.plan_csv("enciclica_mh")
+REVIEW_REPORT = PLAN_DIR / "revision_reporte.md"
 
 CHAPTERS = {"INTRODUCCION": "Introducción", "CAPITULO_PRIMERO": "Capítulo I",
             "CAPITULO_SEGUNDO": "Capítulo II", "CAPITULO_TERCERO": "Capítulo III",
@@ -654,12 +664,121 @@ def write_check_xlsx(rows, missing, summary):
     wb.save(CHECK_XLSX)
 
 
+# --------------------------------------------------------------------------
+# 5. apply: la revision humana -> policies.csv del plan
+# --------------------------------------------------------------------------
+
+ROMAN = {"Capítulo III": "III", "Capítulo IV": "IV", "Capítulo V": "V"}
+# Titulos de capitulo en el documento van en mayusculas; aqui, en minuscula de oracion.
+CHAPTER_LABELS = {
+    "Capítulo III": "Capítulo III. Técnica y dominio. La grandeza de la persona humana ante las promesas de la IA",
+    "Capítulo IV": "Capítulo IV. Custodiar lo humano en la transformación. Verdad, trabajo, libertad",
+    "Capítulo V": "Capítulo V. La cultura del poder y la civilización del amor",
+}
+POLICY_FIELDS = ["policy_id", "label", "text", "l1_id", "l1_label", "l2_id", "l2_label",
+                 "descripcion", "parrafos", "citas", "decision", "reto_borrador"]
+
+
+def _kappa(pairs: list[tuple[bool, bool]]) -> tuple[float, float]:
+    """Acuerdo observado y kappa de Cohen para dos clasificaciones binarias."""
+    n = len(pairs)
+    po = sum(a == b for a, b in pairs) / n
+    pa, pb = sum(a for a, _ in pairs) / n, sum(b for _, b in pairs) / n
+    pe = pa * pb + (1 - pa) * (1 - pb)
+    return po, ((po - pe) / (1 - pe) if pe < 1 else float("nan"))
+
+
+def cmd_apply(_args):
+    import csv
+    draft = json.loads(DRAFT_JSON.read_text(encoding="utf-8"))
+    review = json.loads(HUMAN_REVIEW.read_text(encoding="utf-8"))
+    decisions = review["retos"]
+    missing = [r["id"] for r in draft["retos"] if not (decisions.get(r["id"]) or {}).get("decision")]
+    if missing:
+        sys.exit(f"Faltan decisiones para {len(missing)} retos: {', '.join(missing)}")
+    sections = list(dict.fromkeys(r["seccion"] for r in draft["retos"]))
+    chapter_of = {r["seccion"]: r["capitulo"] for r in draft["retos"]}
+
+    rows = []
+    for r in draft["retos"]:
+        d = decisions[r["id"]]
+        if d["decision"] == "eliminar":
+            continue                           # eliminar manda sobre «mover»
+        section = d.get("seccion") or r["seccion"]
+        if section not in chapter_of:
+            sys.exit(f"{r['id']}: seccion desconocida {section!r}")
+        label = (d.get("texto") or "").strip() if d["decision"] == "editar" else r["reto"]
+        if not label:
+            sys.exit(f"{r['id']}: editado sin texto nuevo")
+        chapter = chapter_of[section]
+        rows.append({
+            "policy_id": r["id"], "label": label,
+            # Lo que se embebe y lo que lee el verificador: el reto y lo que pide el texto.
+            "text": f"{label.rstrip('.')}. {r['descripcion']}",
+            "l1_id": ROMAN[chapter], "l1_label": CHAPTER_LABELS[chapter],
+            "l2_id": f"S{sections.index(section) + 1:02d}", "l2_label": section,
+            "descripcion": r["descripcion"], "parrafos": ", ".join(map(str, r["parrafos"])),
+            "citas": " | ".join(r["citas"]), "decision": d["decision"], "reto_borrador": r["reto"]})
+    # Faltantes o descartados que la revision recupero (en esta revision, ninguno).
+    added = [k for k, v in review.get("faltantes", {}).items() if v.get("decision") == "agregar"] + \
+            [k for k, v in review.get("descartados", {}).items() if v.get("decision") == "recuperar"]
+    if added:
+        sys.exit(f"La revision agrega {added}: falta implementar su paso al policies.csv")
+    order = {s: i for i, s in enumerate(sections)}
+    rows.sort(key=lambda x: (order[x["l2_label"]], x["policy_id"]))
+    with POLICIES_CSV.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=POLICY_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+    write_review_report(draft, review, rows)
+    by_section = defaultdict(int)
+    for x in rows:
+        by_section[x["l2_label"]] += 1
+    print(f"-> {POLICIES_CSV.relative_to(REPO_ROOT)}: {len(rows)} retos en {len(by_section)} secciones "
+          f"(de {len(draft['retos'])} del borrador); reporte en {REVIEW_REPORT.name}")
+    for sec in sections:
+        print(f"   {chapter_of[sec]:13s} {sec[:58]:58s} {by_section.get(sec, 0):3d}")
+
+
+def write_review_report(draft, review, rows):
+    from collections import Counter
+    decisions = review["retos"]
+    count = Counter(decisions[r["id"]]["decision"] for r in draft["retos"])
+    lines = ["# Revisión del plan «Magnifica Humanitas»", "",
+             f"Revisión humana exportada el {review.get('exportado', '?')} de {review.get('fuente', '?')}.", "",
+             f"- Borrador: {len(draft['retos'])} retos y {len(draft['descartados'])} candidatos descartados.",
+             f"- Decisiones: {count['aprobar']} aprobados, {count['editar']} editados, {count['eliminar']} eliminados.",
+             f"- Plan final: **{len(rows)} retos** en {len({x['l2_label'] for x in rows})} secciones.",
+             f"- Movidos de sección: {sum(1 for r in draft['retos'] if decisions[r['id']]['decision'] != 'eliminar' and decisions[r['id']].get('seccion'))}.",
+             f"- Faltantes propuestos por el modelo B agregados: {sum(1 for v in review.get('faltantes', {}).values() if v.get('decision') == 'agregar')}"
+             f" de {len(json.loads(CHECK_JSON.read_text(encoding='utf-8'))['faltantes']) if CHECK_JSON.exists() else '?'}.",
+             f"- Descartados recuperados: {sum(1 for v in review.get('descartados', {}).values() if v.get('decision') == 'recuperar')}.", ""]
+    if CHECK_JSON.exists():
+        check = {x["id"]: x for x in json.loads(CHECK_JSON.read_text(encoding="utf-8"))["retos"]}
+        lines += ["## Acuerdo de cada modelo con la revisión humana (conservar o eliminar)", "",
+                  "| Alcance | Modelo | Acuerdo | κ de Cohen | Eliminados: humano / modelo / ambos |", "|---|---|---|---|---|"]
+        scopes = (("Cap. IV, a ciegas", lambda r: r["capitulo"] == BLIND_CHAPTER),
+                  ("Caps. III y V, modelos a la vista", lambda r: r["capitulo"] != BLIND_CHAPTER))
+        for name, pick in scopes:
+            ids = [r["id"] for r in draft["retos"] if pick(r)]
+            for m in ("A", "B"):
+                ok = [i for i in ids if check[i][m]]
+                pairs = [(decisions[i]["decision"] != "eliminar", check[i][m]["veredicto"] != "eliminar") for i in ok]
+                po, k = _kappa(pairs)
+                hum = {i for i in ok if decisions[i]["decision"] == "eliminar"}
+                mod = {i for i in ok if check[i][m]["veredicto"] == "eliminar"}
+                lines.append(f"| {name} | {MODELS[m]} | {po:.0%} | {k:.2f} | {len(hum)} / {len(mod)} / {len(hum & mod)} |")
+        lines += ["", "En el Capítulo IV la opinión de los modelos estuvo oculta durante la revisión: es la "
+                  "comparación limpia. En los capítulos III y V se veía, así que su acuerdo no es independiente.", ""]
+    REVIEW_REPORT.write_text("\n".join(lines), encoding="utf-8")
+
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("parse", cmd_parse), ("extract", cmd_extract), ("normalize", cmd_normalize), ("check", cmd_check)):
+    for name, fn in (("parse", cmd_parse), ("extract", cmd_extract), ("normalize", cmd_normalize), ("check", cmd_check), ("apply", cmd_apply)):
         sub.add_parser(name).set_defaults(fn=fn)
     args = parser.parse_args()
     PLAN_DIR.mkdir(parents=True, exist_ok=True)

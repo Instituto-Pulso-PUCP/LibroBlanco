@@ -14,6 +14,10 @@ lb_domains.Domain.plan es solo el plan por defecto del dominio.
   mit_airisk   Repositorio de Riesgos de IA del MIT (v4): Dominio -> categoria de
                riesgo (24 sub-dominios). Sin pais. Desde datos/plans/mit_airisk/
                policies.csv, que escribe scripts/plans/mit_airisk.py.
+  enciclica_mh Enciclica «Magnifica Humanitas» (Leon XIV, 2026): Capitulo ->
+               Seccion -> reto (63). Sin pais. La enciclica no trae lista de
+               retos: un borrador por LLM revisado a mano, en
+               datos/plans/enciclica_mh/policies.csv (scripts/plans/enciclica.py).
 
 Anadir un plan = su policies.csv en datos/plans/<clave>/ (columnas abajo) y
 una entrada en PLANS con `load=_policies_csv_loader(plan_csv("<clave>"))`;
@@ -240,6 +244,36 @@ PLANS: dict[str, Plan] = {
         # muestra de 80 vinculos, la mitad de los de grado 1 no se sostenian.
         min_grade=2,
         judge_template=TOPIC_JUDGE_TEMPLATE,
+    ),
+    # Retos de la enciclica Magnifica Humanitas sobre la persona humana y la IA.
+    # No es un documento de planificacion: la lista la armamos (borrador por
+    # LLM, scripts/plans/enciclica.py) y la reviso una persona (63 de 86 retos;
+    # datos/plans/enciclica_mh/revision_reporte.md). Los retos estan formulados
+    # como acciones, asi que usa JUDGE_TEMPLATE («desarrolla o aporta a»).
+    # min_grade=2 como el MIT, el otro plan sobre IA: sin una revision de
+    # vinculos todavia, solo cuentan los claros.
+    "enciclica_mh": Plan(
+        key="enciclica_mh", name="Encíclica Magnifica Humanitas",
+        load=_policies_csv_loader(plan_csv("enciclica_mh")),
+        leaf="reto", leaves="retos",
+        level1="Capítulo", level1_long="Capítulo", level2="Sección",
+        judge_leaf="reto",
+        judge_scope=("de la enciclica Magnifica Humanitas (Leon XIV, 2026), sobre la custodia de "
+                     "la persona humana en el tiempo de la inteligencia artificial"),
+        judge_header="RETOS", judge_level2_tag="seccion",
+        translate_system=(
+            "Traduces al ingles retos extraidos de una enciclica papal sobre la persona humana y la "
+            "inteligencia artificial. Traduccion fiel y natural, sin resumir ni agregar nada. "
+            "Responde SOLO con un arreglo JSON de strings, uno por texto de entrada, en el mismo "
+            "orden."),
+        file_prefix="enciclica", leaf_slug="reto",
+        csv_columns=("capitulo", "seccion", "reto"),
+        cache_dir=REPO_ROOT / "salidas" / "topics" / "plans" / "enciclica_mh",
+        source_note="retos de la enciclica Magnifica Humanitas: borrador por LLM revisado a mano "
+                    "(datos/plans/enciclica_mh/policies.csv)",
+        country=None, home_dataset=None,
+        judge_feminine=False,
+        min_grade=2,
     ),
 }
 

@@ -69,6 +69,15 @@ PLANS = {
         "source": "del Repositorio de Riesgos de IA del MIT (taxonomía de dominios, v4, dic. 2025)",
         "validated_for": None, "validation": None,
     },
+    "enciclica_mh": {
+        "name": "Encíclica Magnifica Humanitas", "short": "Encíclica",
+        "title": "Magnifica Humanitas (León XIV, 2026)",
+        "tab": "Encíclica Magnifica Humanitas",
+        "cross": "los retos de la encíclica Magnifica Humanitas", "level1_plural": "capítulos",
+        "source": ("de la encíclica Magnifica Humanitas de León XIV (2026), propuestos por un modelo "
+                   "de lenguaje y revisados a mano"),
+        "validated_for": None, "validation": None,
+    },
 }
 
 NOT_VALIDATED = ("Para este cruce todavía no hay una revisión manual de los vínculos: no hay una tasa "
