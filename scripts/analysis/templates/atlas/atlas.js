@@ -427,8 +427,7 @@
     kpis([[cap(plural(noun)), fmt(D.nu), X.DP.label],
           ['Temas', fmt(D.nt), 'propios de este universo, nombrados a partir de sus ' + plural(noun)],
           ['Temas por ' + noun, dec(D.mt, 1), 'temas efectivos en promedio: entre cuántos se reparte de verdad cada ' + noun],
-          ['Nitidez del reparto', dec(D.pcn, 2), '0 = cada ' + noun + ' repartid' + (fem(noun) ? 'a' : 'o') +
-           ' por igual entre todos los temas; 1 = cada ' + (fem(noun) ? 'una' : 'uno') + ' en un solo tema']]);
+          ]);
     renderResearchMap(X, I, noun);
     renderTopics(X, I, noun);
   }
@@ -438,7 +437,7 @@
     var c = card('¿Dónde está la investigación?',
       'Cada punto es un proyecto o una publicación, junto a los más parecidos por su contenido; los ' +
       plural(noun) + ' de ' + PF.label + ' aparecen resaltados. Las áreas agrupan puntos cercanos para ayudar a ' +
-      'leer el mapa: se trazan y nombran de forma automática, no son una clasificación oficial. Elige un tema ' +
+      'leer el mapa. Considere que se trazan y nombran de forma automática, no son una clasificación oficial. Elige un tema ' +
       'en la lista de abajo para ver dónde están sus ' + plural(noun) + '.');
     if (mapMissing(c)) return;
     var dsI = MAPA.datasets.indexOf(sel.ds), domI = (MAPA.domains || []).indexOf(sel.dom);
@@ -729,7 +728,7 @@
     var PF = INLINE.profile;
     loaded[PF.id] = INLINE;
     var dom = {}; PF.order.forEach(function(d){ dom[d] = PF.domains[d].tab; });
-    var names = {}; PF.plan_order.forEach(function(k){ names[k] = PF.plans[k].short; });
+    var names = {}; PF.plan_order.forEach(function(k){ names[k] = PF.plans[k].title || PF.plans[k].short; });
     start([{id: PF.id, label: PF.label, domains: dom, plans: PF.plan_order, plan: PF.plan_default, plan_names: names}]);
   } else {
     fetchJSON('datasets.json').then(function(M){ start(M.datasets); }).catch(function(){

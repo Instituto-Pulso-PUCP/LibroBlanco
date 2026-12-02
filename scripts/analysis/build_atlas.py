@@ -439,7 +439,7 @@ def main():
         "id": dataset, "label": profile["label"], "title": profile["title"], "runs": runs,
         "domains": {d: profile["domains"][d]["tab"] for d in runs},
         "plans": list(plans), "plan": default,
-        "plan_names": {k: profile["plans"][k]["short"] for k in plans},
+        "plan_names": {k: profile["plans"][k].get("title") or profile["plans"][k]["short"] for k in plans},
         "built": datetime.date.today().isoformat()})
     write_page(out / "index.html", None)
     standalone = out.parent / f"atlas_{dataset}.html"

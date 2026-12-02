@@ -41,9 +41,12 @@ MODEL_NAMES = {"us.meta.llama4-maverick-17b-instruct-v1:0": "Llama 4 Maverick"}
 # para el dataset `validated_for`: con cualquier otro dataset (o si es None) la
 # pagina dice que no hay revision en vez de mostrar cifras ajenas. El orden de
 # PLANS es el del selector de la pagina.
+# `title` es el nombre del plan en su idioma original y su fuente: es lo que
+# muestra el selector «Retos». `short` sigue para los textos cortos de la pagina.
 PLANS = {
     "pedn2050": {
-        "name": "PEDN 2050", "short": "CEPLAN", "tab": "Objetivos Nacionales",
+        "name": "PEDN 2050", "short": "CEPLAN",
+        "title": "Plan Estratégico de Desarrollo Nacional al 2050 (CEPLAN, Perú)", "tab": "Objetivos Nacionales",
         "cross": "los Objetivos Nacionales", "level1_plural": "Objetivos Nacionales",
         "source": "de la hoja «Líneas de Inv.» del PEDN 2050",
         "validated_for": "pucp",
@@ -52,13 +55,15 @@ PLANS = {
                        "necesariamente que el reto sea el centro de la unidad (53 %)."),
     },
     "pnd_ec_2025": {
-        "name": "PND 2025-2029", "short": "PND", "tab": "Plan Nacional (PND)",
+        "name": "PND 2025-2029", "short": "PND",
+        "title": "Plan Nacional de Desarrollo 2025-2029 (Secretaría Nacional de Planificación, Ecuador)", "tab": "Plan Nacional (PND)",
         "cross": "las políticas del PND", "level1_plural": "ejes",
         "source": "del Plan Nacional de Desarrollo 2025-2029 del Ecuador",
         "validated_for": None, "validation": None,
     },
     "mit_airisk": {
         "name": "Repositorio de Riesgos de IA (MIT)", "short": "Riesgos IA",
+        "title": "AI Risk Repository (MIT)",
         "tab": "Riesgos de IA (MIT)",
         "cross": "las categorías de riesgo de IA del MIT", "level1_plural": "dominios",
         "source": "del Repositorio de Riesgos de IA del MIT (taxonomía de dominios, v4, dic. 2025)",

@@ -13,6 +13,7 @@ la persona humana en el tiempo de la inteligencia artificial (15-05-2026).
     python scripts/plans/enciclica.py parse       # sin LLM
     python scripts/plans/enciclica.py extract     # LLM por seccion (cache)
     python scripts/plans/enciclica.py normalize   # LLM, una llamada (cache)
+    python scripts/plans/enciclica.py check       # dos modelos revisan el borrador (cache)
 
 Pasos (todo en datos/plans/enciclica_mh/):
   1. parse: el HTML en sus 245 parrafos numerados, cada uno con su ruta
@@ -28,6 +29,16 @@ Pasos (todo en datos/plans/enciclica_mh/):
      por seccion junta las que dicen lo mismo (la educacion aparece en ¶14,
      ¶106, ¶139-147, ¶238) -> retos_borrador.json y retos_borrador.xlsx (para
      la revision).
+
+  4. check: dos modelos de familias distintas revisan cada reto del borrador por
+     separado (Claude por la pasarela; Llama 4 Maverick en Bedrock, el mismo
+     verificador del cruce), con el papel de revisor esceptico: ¿cumple los
+     criterios de reto?, ¿la cita lo respalda?, ¿esta en la seccion correcta?,
+     ¿repite otro reto? Ademas, Llama lee cada seccion de los capitulos III-V y
+     lista los retos que faltan. -> revision_modelos.json y revision_modelos.xlsx
+     (aparte de retos_borrador.xlsx, para no tocar la revision humana). No
+     reemplaza la revision: ordena donde mirar primero. Las filas del Capitulo
+     IV van en su propia hoja, para revisarlas a ciegas antes de verlas.
 
 Estructura del plan (tres niveles, como el PEDN): capitulo -> seccion de la
 enciclica -> reto. Los niveles los pone el documento; los retos, la
@@ -58,6 +69,9 @@ EXTRACTION = PLAN_DIR / "extraccion.json"
 DRAFT_JSON = PLAN_DIR / "retos_borrador.json"
 DRAFT_XLSX = PLAN_DIR / "retos_borrador.xlsx"
 CACHE = PLAN_DIR / "llm_cache.json"
+CHECK_JSON = PLAN_DIR / "revision_modelos.json"
+CHECK_XLSX = PLAN_DIR / "revision_modelos.xlsx"
+CHECK_CACHE = PLAN_DIR / "revision_cache.json"
 
 CHAPTERS = {"INTRODUCCION": "Introducción", "CAPITULO_PRIMERO": "Capítulo I",
             "CAPITULO_SEGUNDO": "Capítulo II", "CAPITULO_TERCERO": "Capítulo III",
@@ -406,12 +420,246 @@ def write_review_xlsx(retos, discarded, by_id):
         sheet.freeze_panes = "A2"
     wb.save(DRAFT_XLSX)
 
+# --------------------------------------------------------------------------
+# 4. check: dos modelos revisan el borrador
+# --------------------------------------------------------------------------
+
+LLAMA_ID = "us.meta.llama4-maverick-17b-instruct-v1:0"
+MODELS = {"A": "Claude Sonnet (pasarela LibreChat)", "B": "Llama 4 Maverick (Bedrock)"}
+BLIND_CHAPTER = "Capítulo IV"
+
+CHECK_SYSTEM = """Revisas, como evaluador ESCEPTICO e independiente, una lista de RETOS extraida \
+de una enciclica papal. La lista se usara para comparar proyectos y publicaciones universitarias: \
+un reto sirve si se puede imaginar una investigacion que trabaje en el.
+
+Un reto VALIDO cumple las tres condiciones:
+1. Nombra un problema o una linea de accion concreta (algo que lograr, cambiar, proteger, evitar \
+o construir).
+2. Una investigacion puede aportar a el (estudiarlo, medirlo, disenar algo, evaluar una politica).
+3. El texto lo plantea de verdad: la cita y los parrafos lo respaldan, no es una interpretacion.
+NO son retos validos: exhortaciones morales genericas, diagnosticos sin accion, principios \
+abstractos, formulaciones tan amplias que no distinguen un proyecto de otro, o duplicados de \
+otro reto de la lista.
+
+Busca activamente razones para RECHAZAR el reto o corregirlo; si no las encuentras, apruebalo. \
+No apruebes por cortesia ni rechaces por exceso de celo.
+
+Responde SOLO un objeto JSON con estas claves:
+- "veredicto": "aprobar" | "editar" | "eliminar"
+- "motivo": una frase con la razon principal
+- "respaldo": "si" | "parcial" | "no" (¿la cita y los parrafos dicen esto?)
+- "seccion_ok": true | false (¿esta en la seccion donde el tema mas se desarrolla?)
+- "seccion_sugerida": nombre exacto de otra seccion de la lista, o ""
+- "duplica": lista de ids de otros retos que dicen lo mismo, o []
+- "reformulacion": si el veredicto es "editar", el reto reformulado (infinitivo, max. 15 \
+palabras); si no, \"\""""
+
+MISSING_SYSTEM = """Lees una seccion de una enciclica papal y la lista de RETOS ya extraidos de \
+ella. Un reto es un problema o una linea de accion concreta que el texto plantea de forma \
+explicita y a la que una investigacion universitaria puede aportar (no exhortaciones morales \
+genericas, ni diagnosticos sin accion, ni principios abstractos).
+
+Lista SOLO los retos que el texto plantea y que FALTAN en la lista (no repitas ni reformules los \
+que ya estan). Si no falta ninguno, responde [].
+Responde SOLO un arreglo JSON de objetos con: "reto" (infinitivo, max. 15 palabras), \
+"parrafos" (numeros), "cita" (literal, max. 30 palabras)."""
+
+
+class _Cache:
+    """Cache por modelo y prompt, segura entre hilos."""
+
+    def __init__(self, path: Path):
+        import threading
+        self.path, self.lock = path, threading.Lock()
+        self.data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+    def get_or_call(self, model: str, system: str, user: str, call):
+        key = hashlib.sha256(f"{model}\n{system}\n{user}".encode()).hexdigest()[:24]
+        with self.lock:
+            if key in self.data:
+                return self.data[key]
+        raw = call()
+        with self.lock:
+            self.data[key] = raw
+            self.path.write_text(json.dumps(self.data, ensure_ascii=False, indent=1), encoding="utf-8")
+        return raw
+
+
+def _parse_json(raw: str):
+    match = re.search(r"[\[{].*[\]}]", raw or "", flags=re.S)
+    return json.loads(match.group(0)) if match else None
+
+
+def _check_callers():
+    import lb_aws
+    import lb_config
+    cfg = lb_config.load()
+    gateway, bedrock = lb_aws.llm_client(cfg), lb_aws.BedrockClient(cfg)
+    return {"A": lambda sy, us, mt: gateway.complete(sy, us, max_tokens=mt),
+            "B": lambda sy, us, mt: bedrock.converse(sy, us, model_id=LLAMA_ID, max_tokens=mt)}
+
+
+def reto_prompt(r: dict, by_n: dict, same_section: list[dict], sections: list[str]) -> str:
+    lines = [f"SECCIONES DEL PLAN: " + " | ".join(sections), "",
+             f"RETO {r['id']} (seccion: {r['seccion']}, {r['capitulo']})",
+             f"Reto: {r['reto']}", f"Descripcion: {r['descripcion']}", "", "CITAS:"]
+    lines += [f"- «{c}»" for c in r["citas"]] or ["- (sin cita)"]
+    lines += ["", "PARRAFOS QUE LO RESPALDAN:"]
+    lines += [f"¶{n}. {by_n[n]['text']}" for n in r["parrafos"] if n in by_n]
+    lines += ["", "OTROS RETOS DE LA MISMA SECCION (para detectar duplicados):"]
+    lines += [f"{o['id']}: {o['reto']}" for o in same_section if o["id"] != r["id"]] or ["(ninguno)"]
+    return "\n".join(lines)
+
+
+def _ask(cache, callers, model, system, user, max_tokens):
+    """JSON de un modelo; un reintento si la respuesta no se pudo leer."""
+    for attempt in range(2):
+        u = user if attempt == 0 else user + "\n\n(Responde SOLO el JSON pedido, sin texto extra.)"
+        raw = cache.get_or_call(MODELS[model], system, u, lambda: callers[model](system, u, max_tokens))
+        try:
+            out = _parse_json(raw)
+        except json.JSONDecodeError:
+            out = None
+        if out is not None:
+            return out
+    return None
+
+
+def priority(a: dict | None, b: dict | None) -> str:
+    if not a or not b:
+        return "revisar (sin respuesta de un modelo)"
+    flags = []
+    if a.get("veredicto") != b.get("veredicto"):
+        flags.append("los modelos no coinciden")
+    if "eliminar" in (a.get("veredicto"), b.get("veredicto")):
+        flags.append("algún modelo propone eliminar")
+    if "no" in (a.get("respaldo"), b.get("respaldo")):
+        flags.append("cita no lo respalda")
+    if a.get("duplica") or b.get("duplica"):
+        flags.append("posible duplicado")
+    if a.get("seccion_ok") is False or b.get("seccion_ok") is False:
+        flags.append("sección dudosa")
+    if not flags and a.get("veredicto") == b.get("veredicto") == "aprobar" and \
+            a.get("respaldo") == b.get("respaldo") == "si":
+        return "rápida"
+    return "revisar: " + "; ".join(flags or ["algún modelo sugiere editar o respaldo parcial"])
+
+
+def cmd_check(_args):
+    from concurrent.futures import ThreadPoolExecutor
+    draft = json.loads(DRAFT_JSON.read_text(encoding="utf-8"))
+    retos = draft["retos"]
+    paragraphs = read_paragraphs()
+    by_n = {p["n"]: p for p in paragraphs}
+    sections = list(dict.fromkeys(r["seccion"] for r in retos))
+    by_section = defaultdict(list)
+    for r in retos:
+        by_section[r["seccion"]].append(r)
+    cache, callers = _Cache(CHECK_CACHE), _check_callers()
+
+    jobs = [(r, m) for r in retos for m in ("A", "B")]
+    def work(job):
+        r, m = job
+        return r["id"], m, _ask(cache, callers, m, CHECK_SYSTEM,
+                                reto_prompt(r, by_n, by_section[r["seccion"]], sections), 600)
+    verdicts = defaultdict(dict)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for n, (rid, m, out) in enumerate(pool.map(work, jobs), 1):
+            verdicts[rid][m] = out
+            if n % 20 == 0:
+                print(f"   {n}/{len(jobs)} revisiones")
+
+    # Retos que faltan, por seccion (Llama: la familia que no escribio el borrador).
+    missing = []
+    for unit in extraction_units(paragraphs):
+        if unit["chapter"] not in TARGET_CHAPTERS or unit["section"] not in by_section:
+            continue
+        user = unit_prompt(unit) + "\n\nRETOS YA EXTRAIDOS:\n" + \
+            "\n".join(f"{o['id']}: {o['reto']}" for o in by_section[unit["section"]])
+        out = _ask(cache, callers, "B", MISSING_SYSTEM, user, 1500) or []
+        allowed = {p["n"] for p in unit["paragraphs"]}
+        for x in out if isinstance(out, list) else []:
+            if isinstance(x, dict) and x.get("reto"):
+                missing.append({"capitulo": unit["chapter"], "seccion": unit["section"],
+                                "reto": x["reto"], "parrafos": [n for n in x.get("parrafos", []) if n in allowed],
+                                "cita": x.get("cita", "")})
+        print(f"   faltantes {unit['section'][:50]:50s} {len(out) if isinstance(out, list) else '?'}")
+
+    rows = []
+    for r in retos:
+        a, b = verdicts[r["id"]].get("A"), verdicts[r["id"]].get("B")
+        rows.append({"id": r["id"], "capitulo": r["capitulo"], "seccion": r["seccion"], "reto": r["reto"],
+                     "A": a, "B": b, "prioridad": priority(a, b)})
+    agree = sum(1 for x in rows if x["A"] and x["B"] and x["A"].get("veredicto") == x["B"].get("veredicto"))
+    quick = sum(1 for x in rows if x["prioridad"] == "rápida")
+    summary = {"modelos": MODELS, "retos": len(rows), "acuerdo_veredicto": agree, "revision_rapida": quick,
+               "sin_respuesta": sum(1 for x in rows if not x["A"] or not x["B"]), "posibles_faltantes": len(missing)}
+    CHECK_JSON.write_text(json.dumps({"resumen": summary, "retos": rows, "faltantes": missing},
+                                     ensure_ascii=False, indent=1), encoding="utf-8")
+    write_check_xlsx(rows, missing, summary)
+    print(f"-> {CHECK_JSON.relative_to(REPO_ROOT)} y {CHECK_XLSX.name}")
+    print(f"   {len(rows)} retos · los dos modelos coinciden en {agree} · revision rapida {quick} · "
+          f"posibles faltantes {len(missing)} · sin respuesta {summary['sin_respuesta']}")
+
+
+def write_check_xlsx(rows, missing, summary):
+    import openpyxl
+    from openpyxl.styles import Alignment, Font
+    wb = openpyxl.Workbook()
+    ws0 = wb.active
+    ws0.title = "resumen"
+    for line in (["Revisión del borrador por dos modelos (no reemplaza la revisión humana)"], [],
+                 ["Modelo A", summary["modelos"]["A"]], ["Modelo B", summary["modelos"]["B"]],
+                 ["Retos revisados", summary["retos"]],
+                 ["Los dos modelos dan el mismo veredicto", summary["acuerdo_veredicto"]],
+                 ["Revisión rápida (ambos aprueban y la cita lo respalda)", summary["revision_rapida"]],
+                 ["Sin respuesta legible de algún modelo", summary["sin_respuesta"]],
+                 ["Posibles retos faltantes (modelo B)", summary["posibles_faltantes"]], [],
+                 [f"Las filas del {BLIND_CHAPTER} están en su propia hoja: mírala solo después de "
+                  f"revisarlas a ciegas en retos_borrador.xlsx."]):
+        ws0.append(line)
+    head = ["id", "Capítulo", "Sección", "Reto", "Prioridad",
+            "A: veredicto", "A: motivo", "A: respaldo", "A: sección sugerida", "A: duplica", "A: reformulación",
+            "B: veredicto", "B: motivo", "B: respaldo", "B: sección sugerida", "B: duplica", "B: reformulación"]
+    def fill(ws, items):
+        ws.append(head)
+        for x in items:
+            row = [x["id"], x["capitulo"], x["seccion"], x["reto"], x["prioridad"]]
+            for m in ("A", "B"):
+                v = x[m] or {}
+                row += [v.get("veredicto", "—"), v.get("motivo", ""), v.get("respaldo", ""),
+                        v.get("seccion_sugerida", "") if v.get("seccion_ok") is False else "",
+                        ", ".join(v.get("duplica") or []), v.get("reformulacion", "")]
+            ws.append(row)
+    fill(wb.create_sheet("por_reto"), [x for x in rows if x["capitulo"] != BLIND_CHAPTER])
+    fill(wb.create_sheet("cap_IV_ver_despues"), [x for x in rows if x["capitulo"] == BLIND_CHAPTER])
+    ws3 = wb.create_sheet("posibles_faltantes")
+    ws3.append(["Capítulo", "Sección", "Reto propuesto (modelo B)", "Párrafos", "Cita",
+                "Decisión (agregar / no)"])
+    for m in missing:
+        ws3.append([m["capitulo"], m["seccion"], m["reto"], ", ".join(map(str, m["parrafos"])), m["cita"], ""])
+    widths = (6, 12, 30, 42, 30, 11, 40, 9, 22, 10, 36, 11, 40, 9, 22, 10, 36)
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                cell.alignment = Alignment(wrap_text=True, vertical="top")
+        if ws.title != "resumen":
+            for cell in ws[1]:
+                cell.font = Font(bold=True)
+            ws.freeze_panes = "A2"
+            for i, w in enumerate(widths[:ws.max_column]):
+                ws.column_dimensions[openpyxl.utils.get_column_letter(i + 1)].width = w
+    ws0.column_dimensions["A"].width = 60
+    ws0.column_dimensions["B"].width = 40
+    wb.save(CHECK_XLSX)
+
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("parse", cmd_parse), ("extract", cmd_extract), ("normalize", cmd_normalize)):
+    for name, fn in (("parse", cmd_parse), ("extract", cmd_extract), ("normalize", cmd_normalize), ("check", cmd_check)):
         sub.add_parser(name).set_defaults(fn=fn)
     args = parser.parse_args()
     PLAN_DIR.mkdir(parents=True, exist_ok=True)

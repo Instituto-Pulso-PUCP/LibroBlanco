@@ -126,6 +126,47 @@ el criterio viejo (409, 121 temas: `full-proj-409`), publicaciones sin filtro
 criterio intermedio title+abstract+keywords+proyecto-padre-409 (300, 85
 temas: `publications_linked-308`).
 
+## Plan de retos «Magnifica Humanitas» (encíclica): revisado a mano, falta registrarlo y cruzarlo — 2026-12-01
+
+Fuente: León XIV, carta encíclica *Magnifica Humanitas* (15-05-2026). Todo en
+`datos/plans/enciclica_mh/` del servidor, con `scripts/plans/enciclica.py`:
+
+| Paso | Resultado |
+|---|---|
+| `parse` | 245 párrafos numerados (`parrafos.jsonl`) |
+| `extract` | 199 candidatos con párrafos y cita literal (`extraccion.json`) |
+| `normalize` | borrador: 86 retos en 11 secciones de los caps. III–V, 30 descartados (`retos_borrador.json/.xlsx`) |
+| `check` | dos modelos revisan cada reto por separado: Claude (pasarela) y Llama 4 Maverick (Bedrock), más 13 posibles faltantes (`revision_modelos.json/.xlsx`) |
+| revisión humana | en la página privada https://claude.ai/artifact/TMBhk3iQxwHBQ1k7nb85Go; exportada a `revision_humana.json` |
+
+Resultado de la revisión humana: **63 retos en 10 secciones** (44 aprobados, 19
+editados —15 con la reformulación de Claude—, 23 eliminados, sobre todo por
+repetidos o genéricos; 3 movidos de sección). Ningún faltante agregado ni
+descartado recuperado. «Dos ciudades y dos amores» queda vacía y desaparece.
+
+El Capítulo IV se revisó **a ciegas** (los modelos ocultos): en conservar o
+eliminar, ningún modelo coincide con la revisión humana más allá del azar
+(Claude κ = −0,10, Llama κ = 0,00; de 11 eliminados, ninguno coincidió). Los
+modelos ayudaron a redactar; la curaduría de la lista es humana. Decirlo así en
+la metodología.
+
+**Pendiente, en orden:**
+1. Paso `apply` en `enciclica.py`: leer `revision_humana.json` y escribir
+   `datos/plans/enciclica_mh/policies.csv` (columnas
+   `policy_id,label,text,l1_id,l1_label,l2_id,l2_label`, como
+   `datos/plans/mit_airisk/policies.csv`) y un reporte con las cifras de arriba.
+   Decisiones: F02 sin decisión = no agregar; ignorar el comentario «P» de R06;
+   en R74 manda eliminar sobre mover; texto = reto (editado o no) + descripción.
+2. Registrar el plan en `scripts/lib/lb_plans.py` (clave `enciclica_mh`,
+   Capítulo → Sección → reto, `judge_feminine=False`, `JUDGE_TEMPLATE`; decidir
+   `min_grade`) y en `atlas_profiles.PLANS` (título «Magnifica Humanitas (León
+   XIV, 2026)»). Con el `policies.csv` en su lugar, `research_map.py place`
+   (lo llama `rebuild_atlas.sh`) ya lo ubica en el mapa.
+3. Cruce: `ceplan_units.py --plan enciclica_mh` con PUCP y ECOTEC (llamadas
+   al LLM: avisar el costo antes).
+4. `./scripts/analysis/rebuild_atlas.sh`. Sin revisión manual de vínculos, el
+   atlas lo marca como cruce sin revisar.
+
 ## Cruce unidad ↔ sub-temática del PEDN 2050 (CEPLAN): hecho, validado y en el atlas
 
 Responde «¿qué sub-temáticas desarrolla este proyecto/publicación?» (hasta 5) y
