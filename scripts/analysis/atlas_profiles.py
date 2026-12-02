@@ -49,7 +49,7 @@ PLANS = {
         "validated_for": "pucp",
         "validation": ("En una revisión manual de 130 vínculos, el 84 % tenía una relación real; una "
                        "calificación 2 indica una relación real con alta confianza (91 %), no "
-                       "necesariamente que la sub-temática sea el centro de la unidad (53 %)."),
+                       "necesariamente que el reto sea el centro de la unidad (53 %)."),
     },
     "pnd_ec_2025": {
         "name": "PND 2025-2029", "short": "PND", "tab": "Plan Nacional (PND)",

@@ -27,18 +27,25 @@
   <div class="hero">
     <p class="eyebrow">Libro Blanco · Proyecto Pulso</p>
     <h1>Atlas de investigación y retos</h1>
-    <p class="sub">Elige una investigación y un conjunto de retos: qué prioriza el plan, dónde está la
-      investigación y cuánto trabajo responde a cada reto.</p>
+    <p class="sub">Elige una investigación y un conjunto de retos</p>
+  </div>
+
+  <!-- Tres vistas: solo la investigacion (sus temas), la investigacion frente a
+       un conjunto de retos (por defecto) y solo los retos. -->
+  <div class="views" id="views" role="group" aria-label="Vista" hidden>
+    <button type="button" data-view="res" aria-pressed="false">Investigación</button>
+    <button type="button" data-view="vs" aria-pressed="true">Investigación <span aria-hidden="true">×</span> Retos</button>
+    <button type="button" data-view="ret" aria-pressed="false">Retos</button>
   </div>
 
   <div class="query" id="query" hidden>
-    <label class="q-field">
+    <label class="q-field" id="q-research-field">
       <span class="q-lbl">Investigación</span>
       <select id="q-research" aria-describedby="q-research-note"></select>
       <span class="q-note" id="q-research-note"></span>
     </label>
-    <span class="q-x" aria-hidden="true">×</span>
-    <label class="q-field">
+    <span class="q-x" id="q-x" aria-hidden="true">×</span>
+    <label class="q-field" id="q-plan-field">
       <span class="q-lbl">Retos</span>
       <select id="q-plan" aria-describedby="q-plan-note"></select>
       <span class="q-note" id="q-plan-note"></span>
