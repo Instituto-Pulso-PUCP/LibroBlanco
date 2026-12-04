@@ -2,7 +2,8 @@
 """Mapa fijo de la investigacion y posicion de los retos de cada plan.
 
 Responde, en la pestaña «Mapa» del atlas, «¿que esta priorizando este conjunto
-de retos?»: un mapa 2D de todos los proyectos y publicaciones (PUCP y ECOTEC),
+de retos?»: un mapa 2D de todos los proyectos y publicaciones (PUCP, ECOTEC y
+PROINNOVATE),
 dividido en sectores tematicos, sobre el que cae cada reto del plan elegido.
 
 El mapa es FIJO: se ajusta una vez y se guarda; los retos se colocan encima
@@ -196,8 +197,10 @@ def cmd_fit(args):
 # name (servidor, LLM): un nombre amplio por sector
 # --------------------------------------------------------------------------
 
-NAME_SYSTEM = """Nombras las areas de un mapa de la investigacion de dos universidades \
-(PUCP, Peru; ECOTEC, Ecuador). Cada area agrupa proyectos y publicaciones cercanos; para cada \
+NAME_SYSTEM = """Nombras las areas de un mapa de la investigacion y la innovacion de dos \
+universidades (PUCP, Peru; ECOTEC, Ecuador) y de los proyectos que cofinancia PROINNOVATE, \
+el programa de innovacion del Estado peruano, sobre todo de empresas. Cada area agrupa \
+proyectos y publicaciones cercanos; para cada \
 una recibes sus temas de mas peso y algunos titulos. Da a cada area un nombre amplio de 2 a 5 \
 palabras en espanol, al nivel de un area del conocimiento (p.ej. «Física y materiales», \
 «Historia y sociedad andina»), no el de un tema puntual. Los nombres deben ser distintos entre \

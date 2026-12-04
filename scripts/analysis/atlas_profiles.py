@@ -185,6 +185,36 @@ def _ecotec_publications(raw_rows, rows, n_units):
     }
 
 
+def _proinnovate_projects(raw_rows, rows, n_units):
+    # El adaptador (scripts/datasets/proinnovate.py) ya aplica el universo y deja
+    # cada paso en embudo.json; raw_rows es su salida, no el CSV del portal.
+    import json
+    path = ROOT / "salidas" / "datasets" / "proinnovate" / "embudo.json"
+    f = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    ex = f.get("excluded_calls", {})
+    steps = []
+    if f:
+        steps += [
+            {"n": f["finished"], "label": "Proyectos financiados finalizados",
+             "note": ("datos abiertos de PROINNÓVATE (antes FINCyT e InnovatePerú), corte "
+                      "del 07/07/2026")},
+            {"n": f["since_2010"], "label": "Con contrato desde 2010", "note": "año del contrato"},
+            {"n": f["universe"], "label": "Financian un proyecto, no a una persona ni un viaje",
+             "note": "fuera: " + ", ".join(f"{k} ({es_int(v)})" for k, v in ex.items())},
+        ]
+    lost = len(raw_rows) - n_units
+    if lost:
+        steps.append({"n": n_units, "label": "Tienen título",
+                      "note": es_int(lost) + " sin título quedaron fuera"})
+    return {
+        "steps": steps,
+        "why": ("Los datos abiertos traen solo el título de cada proyecto, sin resumen: los temas "
+                "salen de una sola frase, así que cada proyecto tiene menos temas y menos "
+                "matices que en los universos con resumen. Unos 500 títulos son solo el nombre de "
+                "un emprendimiento y no sostienen ningún tema."),
+    }
+
+
 # --- Datasets ----------------------------------------------------------------
 # domains: tab = nombre corto (botones, encabezados), label = nombre largo
 # (pie de pagina), noun = como se llama una unidad, provenance = embudo,
@@ -225,6 +255,20 @@ DATASETS = {
             "ecotec_publications": {"tab": "Publicaciones de proyectos", "noun": "publicación",
                                     "label": "Artículos de proyectos ECOTEC (declarados por la universidad)",
                                     "provenance": _ecotec_publications},
+        },
+    },
+    "proinnovate": {
+        "label": "PROINNÓVATE",
+        "title": "Atlas Temático PROINNÓVATE",
+        "eyebrow": "Libro Blanco · Proyecto Pulso · PROINNÓVATE",
+        "provenance_intro": ("PROINNÓVATE es el programa del Estado peruano que cofinancia proyectos de "
+                             "innovación y emprendimiento, sobre todo de empresas. Entran sus proyectos "
+                             "finalizados desde 2010, sin las becas, los viajes y los concursos que no "
+                             "financian un proyecto. Esta pestaña muestra cada paso del filtro."),
+        "domains": {
+            "proinnovate_projects": {"tab": "Proyectos", "noun": "proyecto", "group": "Fondo",
+                                     "label": "Proyectos financiados por PROINNÓVATE, finalizados (2010+)",
+                                     "provenance": _proinnovate_projects},
         },
     },
 }

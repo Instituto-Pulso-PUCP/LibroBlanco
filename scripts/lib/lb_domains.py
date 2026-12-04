@@ -99,6 +99,10 @@ class Dataset:
 DATASETS: dict[str, Dataset] = {
     "pucp": Dataset(label="PUCP", country="Peru", demonym="peruana"),
     "ecotec": Dataset(label="ECOTEC", country="Ecuador", demonym="ecuatoriana"),
+    # Programa del Estado que cofinancia innovacion, sobre todo de empresas: el
+    # gentilicio entra en el prompt del verificador ("investigacion universitaria
+    # peruana") y habria que revisarlo antes del primer cruce con un plan.
+    "proinnovate": Dataset(label="PROINNÓVATE", country="Peru", demonym="peruana"),
 }
 
 
@@ -265,6 +269,38 @@ DOMAINS: dict[str, Domain] = {
         min_required_all=["title", "abstract"],
         dataset="ecotec", kind="publications", short_label="Publicaciones de proyectos",
         noun="publicaciones", plan="pnd_ec_2025",
+    ),
+
+    # --- PROINNÓVATE (Peru) ----------------------------------------------
+    # CSV estandar de scripts/datasets/proinnovate.py: proyectos finalizados
+    # desde 2010 sin becas, bootcamps, fotografia, misiones ni pasantias (6 130
+    # al corte 07/07/2026). Los datos abiertos traen solo el TITULO: el texto de
+    # cada unidad es el titulo y nada mas (decision del 2026-12-04, sabiendo que
+    # rinde menos temas por unidad que un resumen). Unos 500 titulos son solo el
+    # nombre de un emprendimiento ("JOINNUS") y no sostienen ningun tema.
+    "proinnovate_projects": Domain(
+        key="proinnovate_projects",
+        label="Proyectos financiados por PROINNÓVATE, finalizados (2010+)",
+        source_csv=REPO_ROOT / "salidas" / "datasets" / "proinnovate" / "projects.csv",
+        id_column="project_id",
+        title_column="title",
+        text_columns=["title"],
+        # Solo el año va al prompt: el fondo y la convocatoria ("MEJORA DE LA
+        # CALIDAD - INDIVIDUAL") dirian el instrumento, no el tema del proyecto.
+        metadata_columns=["year"],
+        grouping_column="fund",
+        excluded_columns={
+            "fund": "Fondo (FIDECOM, FINCyT...): instrumento, no tema; es la agrupacion.",
+            "call": "Convocatoria: instrumento, no tema.",
+            "applicant": "Entidad solicitante, casi siempre una empresa: no tematico.",
+            "department": "Ubicacion del solicitante: no tematico.",
+            "amount": "Monto de recursos no reembolsables: administrativo.",
+            "start_date": "Fecha: metadato, no tematica.",
+            "end_date": "Idem.",
+        },
+        required_any=["title"],
+        min_required_all=["title"],
+        dataset="proinnovate", short_label="Proyectos", noun="proyectos", plan="pedn2050",
     ),
 }
 

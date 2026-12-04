@@ -89,3 +89,14 @@ python3 scripts/plans/mit_airisk.py
 python3 scripts/analysis/ceplan_units.py --plan mit_airisk --dry-run \
     --run projects=<run> --run publications_linked=<run>
 ```
+
+## PROINNÓVATE
+
+`proinnovate.py` lee los datos abiertos de proyectos finalizados
+(`datos/proinnovate/proyectos_finalizados_20260707.csv`, bajado a mano: el WAF
+de datosabiertos.gob.pe rechaza `curl`) y escribe solo `projects.csv` y
+`embudo.json`. Es la excepción a «el adaptador no decide el universo»: aplica
+el universo acordado (contrato desde 2010; sin becas, bootcamps, el concurso
+de fotografía, misiones ni pasantías) y deja cada paso en `embudo.json`. Solo
+hay título: el dominio `proinnovate_projects` embebe el título y nada más.
+En el servidor: copiar `datos/proinnovate/` y correr el adaptador allí.
