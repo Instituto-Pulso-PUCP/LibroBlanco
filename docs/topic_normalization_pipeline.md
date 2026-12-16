@@ -31,8 +31,14 @@
 > por lote (`build_pilot_topics_data.py`, `build_batchNN_topics_data.py`,
 > `build_pub_batchNN_topics_data.py`) y sus agregadores
 > (`build_topics_data.py`, `build_publication_topics_data.py`,
-> `_check_dupe_names.py`) se retiraron del repositorio. Siguen recuperables en
-> el commit `95b5de5`, por ejemplo con
+> `_check_dupe_names.py`) se retiraron del repositorio, junto con la
+> preparación y consolidación que dependían de ellos
+> (`topic_extraction_prep.py`, `publication_extraction_prep.py`,
+> `build_topic_explorer.py` y su plantilla `topic_explorer_template.html`,
+> `cluster_normalized_topics.py`, `build_topic_consolidation.py`). Su salida
+> final, `salidas/topics/projects_topics_consolidated.json`, se conserva en el
+> servidor (la lee `scripts/pipeline_temas/seed_from_legacy.py`). Todo sigue
+> recuperable en el commit `95b5de5`, por ejemplo con
 > `git show 95b5de5:scripts/analysis/build_batch01_topics_data.py`.
 
 ---
