@@ -13,10 +13,15 @@ Que se toma (ver lb_plans, plan `retos_lb`):
     (E1-E5). Dos niveles: la hoja «Plan» dice que el nivel 2 no aplica.
   - `label`: el nombre del reto; `text` (lo que se embebe): nombre y
     descripcion, tal como vienen.
-  - No se toman todavia: «Politicas» / «Politicas_resumen» (46 politicas
-    nacionales con objetivos prioritarios y servicios, para un enlace mas fino
-    unidad -> elemento de politica) ni «Etapas» / «Tipo_aporte» (etapa del
-    ciclo de politica y tipo de aporte de cada vinculo). Son pasos aparte.
+  - Ademas, para scripts/analysis/etapas_units.py (etapa del ciclo de
+    politica y tipo de aporte de cada vinculo claro unidad <-> reto):
+      politicas_por_reto.json  reto -> politicas nacionales ancladas a el, con
+                               sus objetivos prioritarios (hojas
+                               «Politicas_resumen» y «Politicas»).
+      etapas.json              etapas ET1-ET6 y reglas del tipo de aporte
+                               (hojas «Etapas» y «Tipo_aporte»), tal cual.
+  - No se toman: los 1.237 servicios de «Politicas» (enlace fino unidad ->
+    elemento de politica, paso aparte si se hace).
 
 La lista es una sintesis propia del equipo, no un plan oficial, y el libro la
 marca como borrador sin revision humana. Si cambia el numero de retos o
@@ -26,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 import re
 from pathlib import Path
 
@@ -73,6 +79,42 @@ def read_retos(path: Path) -> list[dict]:
     return retos
 
 
+def sheet_rows(wb, name: str) -> list[dict]:
+    rows = list(wb[name].iter_rows(values_only=True))
+    header = [clean(h) for h in rows[0]]
+    return [dict(zip(header, map(clean, r))) for r in rows[1:] if r and clean(r[0])]
+
+
+def read_politicas(path: Path, reto_ids: set[str]) -> dict[str, list[dict]]:
+    """reto_id -> [{pn_id, politica, objetivos: [{id, texto}]}], en el orden del libro."""
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    objetivos: dict[str, list[dict]] = {}
+    for r in sheet_rows(wb, "Politicas"):
+        if r["tipo"] == "objetivo prioritario":
+            objetivos.setdefault(r["pn_id"], []).append(
+                # «correccion» describe el arreglo ya aplicado a «texto», no es otro texto
+                {"id": r["elemento_id"], "texto": r["texto"]})
+    out: dict[str, list[dict]] = {rid: [] for rid in sorted(reto_ids)}
+    for r in sheet_rows(wb, "Politicas_resumen"):
+        retos = [x.strip() for x in r["reto_id"].split(";") if x.strip()]
+        unknown = set(retos) - reto_ids
+        if unknown:
+            raise SystemExit(f"Politicas_resumen, {r['pn_id']}: retos desconocidos {sorted(unknown)}")
+        for rid in retos:
+            out[rid].append({"pn_id": r["pn_id"], "politica": r["politica"],
+                             "objetivos": objetivos.get(r["pn_id"], [])})
+    return out
+
+
+def read_etapas(path: Path) -> dict:
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    etapas = sheet_rows(wb, "Etapas")
+    if [e["etapa_id"] for e in etapas] != [f"ET{n}" for n in range(1, 7)]:
+        raise SystemExit(f"Etapas: se esperaban ET1-ET6, hay {[e['etapa_id'] for e in etapas]}")
+    reglas = {r["campo"]: r["regla"] for r in sheet_rows(wb, "Tipo_aporte")}
+    return {"etapas": etapas, "tipo_aporte": reglas}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -82,13 +124,28 @@ def main():
     args = parser.parse_args()
     xlsx = args.xlsx or default_xlsx()
 
+    retos = read_retos(xlsx)
+    politicas = read_politicas(xlsx, {r["reto_id"] for r in retos})
+    etapas = read_etapas(xlsx)
+    out_dir = args.out.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "politicas_por_reto.json").write_text(
+        json.dumps(politicas, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out_dir / "etapas.json").write_text(json.dumps(etapas, ensure_ascii=False, indent=1),
+                                         encoding="utf-8")
+    sin = [rid for rid, ps in politicas.items() if not ps]
+    print(f"-> {out_dir / 'politicas_por_reto.json'} "
+          f"({len({p['pn_id'] for ps in politicas.values() for p in ps})} politicas; "
+          f"retos sin politica: {', '.join(sin) or 'ninguno'})")
+    print(f"-> {out_dir / 'etapas.json'} ({len(etapas['etapas'])} etapas, "
+          f"{len(etapas['tipo_aporte'])} reglas de tipo de aporte)")
+
     rows = [{
         "policy_id": r["reto_id"], "label": r["nombre"],
         "text": f"{r['nombre']}. {r['descripcion']}",
         "l1_id": r["nivel1_id"], "l1_label": r["nivel1_nombre"], "l2_id": "", "l2_label": "",
         "descripcion": r["descripcion"],
-    } for r in read_retos(xlsx)]
-    args.out.parent.mkdir(parents=True, exist_ok=True)
+    } for r in retos]
     with args.out.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=FIELDS)
         writer.writeheader()
