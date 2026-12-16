@@ -26,6 +26,14 @@
 > 3. **El paso manual/asistido de extracción se automatiza con Bedrock**, y el
 >    resultado se cuantifica en las dos direcciones (contención y contribución)
 >    en vez de quedarse en la lista de temas por unidad.
+>
+> **Scripts de extracción manual eliminados (2026-12-16).** Los módulos de datos
+> por lote (`build_pilot_topics_data.py`, `build_batchNN_topics_data.py`,
+> `build_pub_batchNN_topics_data.py`) y sus agregadores
+> (`build_topics_data.py`, `build_publication_topics_data.py`,
+> `_check_dupe_names.py`) se retiraron del repositorio. Siguen recuperables en
+> el commit `95b5de5`, por ejemplo con
+> `git show 95b5de5:scripts/analysis/build_batch01_topics_data.py`.
 
 ---
 
