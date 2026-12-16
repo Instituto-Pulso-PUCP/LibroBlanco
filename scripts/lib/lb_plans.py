@@ -18,6 +18,9 @@ lb_domains.Domain.plan es solo el plan por defecto del dominio.
                Seccion -> reto (63). Sin pais. La enciclica no trae lista de
                retos: un borrador por LLM revisado a mano, en
                datos/plans/enciclica_mh/policies.csv (scripts/plans/enciclica.py).
+  retos_lb     Retos del Libro Blanco (Peru): Eje -> reto (22). Lista propia del
+               equipo, desde la hoja «Retos» de Insumos_Atlas_etapas, en
+               datos/plans/retos_lb/policies.csv (scripts/plans/retos_lb.py).
 
 Anadir un plan = su policies.csv en datos/plans/<clave>/ (columnas abajo) y
 una entrada en PLANS con `load=_policies_csv_loader(plan_csv("<clave>"))`;
@@ -274,6 +277,33 @@ PLANS: dict[str, Plan] = {
         country=None, home_dataset=None,
         judge_feminine=False,
         min_grade=2,
+    ),
+    # Retos de politica publica del Peru que arma el equipo del Libro Blanco
+    # (22 retos en 5 ejes; datos/plans/retos_lb/policies.csv, que escribe
+    # scripts/plans/retos_lb.py). Sintesis propia, no un plan oficial. Es del
+    # Peru y sobre politica publica como el PEDN, asi que usa JUDGE_TEMPLATE y
+    # min_grade=1 como los planes nacionales.
+    "retos_lb": Plan(
+        key="retos_lb", name="Retos del Libro Blanco",
+        load=_policies_csv_loader(plan_csv("retos_lb")),
+        leaf="reto", leaves="retos",
+        level1="Eje", level1_long="Eje", level2="",
+        judge_leaf="reto",
+        judge_scope=("de politica publica del Peru, de la lista de retos nacionales del Libro Blanco "
+                     "LB-RPU 2050"),
+        judge_header="RETOS", judge_level2_tag="eje",
+        translate_system=(
+            "Traduces al ingles retos de politica publica del Peru (desafios nacionales en seguridad, "
+            "ambiente, desarrollo social, economia y gestion del Estado). Traduccion fiel y natural, "
+            "sin resumir ni agregar nada. Responde SOLO con un arreglo JSON de strings, uno por texto "
+            "de entrada, en el mismo orden."),
+        file_prefix="retoslb", leaf_slug="reto",
+        csv_columns=("eje", "nivel2", "reto"),
+        cache_dir=REPO_ROOT / "salidas" / "topics" / "plans" / "retos_lb",
+        source_note="hoja «Retos» de Insumos_Atlas_etapas (equipo del Libro Blanco), "
+                    "datos/plans/retos_lb/policies.csv",
+        country="Peru", home_dataset="pucp",
+        judge_feminine=False,
     ),
 }
 

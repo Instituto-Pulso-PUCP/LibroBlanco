@@ -126,6 +126,26 @@ el criterio viejo (409, 121 temas: `full-proj-409`), publicaciones sin filtro
 criterio intermedio title+abstract+keywords+proyecto-padre-409 (300, 85
 temas: `publications_linked-308`).
 
+## Plan «Retos del Libro Blanco» (22 retos, 5 ejes): registrado, falta cruzarlo — 2026-12-16
+
+Fuente: `Insumos_Atlas_etapas_v2.xlsx` (Gabriel Riega, 16-12-2026), en
+`datos/plans/retos_lb/`. `scripts/plans/retos_lb.py` toma la hoja «Retos»
+(Eje → reto; texto = nombre + descripción) y escribe `policies.csv`. Plan
+`retos_lb` en `lb_plans` (Perú, `JUDGE_TEMPLATE`, `min_grade=1` como los planes
+nacionales) y en `atlas_profiles.PLANS`. Lista propia del equipo, marcada como
+borrador sin revisión humana.
+
+**Pendiente, en orden:**
+1. Copiar el .xlsx a `datos/plans/retos_lb/` del servidor y correr
+   `scripts/plans/retos_lb.py`.
+2. Cruce: `ceplan_units.py --plan retos_lb` con PUCP y ECOTEC (llamadas al
+   LLM: avisar el costo antes). Luego `./scripts/analysis/rebuild_atlas.sh`.
+3. Más adelante, del mismo libro: etapa del ciclo (ET1–ET6) y tipo de aporte
+   por vínculo (hojas «Etapas» y «Tipo_aporte»), y el enlace fino con
+   objetivos y servicios de 46 políticas nacionales (hojas «Politicas» y
+   «Politicas_resumen»; R02 no tiene ninguna). La hoja «Leeme» cita un
+   `DISENO_INSUMOS_HARVEY_v1.md` que no está en el repo.
+
 ## Plan de retos «Magnifica Humanitas» (encíclica): revisado a mano, falta registrarlo y cruzarlo — 2026-12-01
 
 Fuente: León XIV, carta encíclica *Magnifica Humanitas* (15-05-2026). Todo en

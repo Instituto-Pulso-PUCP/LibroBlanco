@@ -78,6 +78,15 @@ PLANS = {
                    "de lenguaje y revisados a mano"),
         "validated_for": None, "validation": None,
     },
+    "retos_lb": {
+        "name": "Retos del Libro Blanco", "short": "Retos LB",
+        "title": "Retos de política pública del Perú (Libro Blanco LB-RPU 2050)",
+        "tab": "Retos del Libro Blanco",
+        "cross": "los retos de política pública del Libro Blanco", "level1_plural": "ejes",
+        "source": ("de la lista de 22 retos de política pública del Perú que arma el equipo del "
+                   "Libro Blanco LB-RPU 2050 (síntesis propia, no un plan oficial)"),
+        "validated_for": None, "validation": None,
+    },
 }
 
 NOT_VALIDATED = ("Para este cruce todavía no hay una revisión manual de los vínculos: no hay una tasa "
