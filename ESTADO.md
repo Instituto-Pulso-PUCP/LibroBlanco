@@ -126,24 +126,52 @@ el criterio viejo (409, 121 temas: `full-proj-409`), publicaciones sin filtro
 criterio intermedio title+abstract+keywords+proyecto-padre-409 (300, 85
 temas: `publications_linked-308`).
 
-## Plan «Retos del Libro Blanco» (22 retos, 5 ejes): registrado, falta cruzarlo — 2026-12-16
+## Plan «Retos del Libro Blanco» (22 retos, 5 ejes): cruzado y publicado; etapas en piloto — 2026-12-16
 
 Fuente: `Insumos_Atlas_etapas_v2.xlsx` (Gabriel Riega, 16-12-2026), en
-`datos/plans/retos_lb/`. `scripts/plans/retos_lb.py` toma la hoja «Retos»
-(Eje → reto; texto = nombre + descripción) y escribe `policies.csv`. Plan
-`retos_lb` en `lb_plans` (Perú, `JUDGE_TEMPLATE`, `min_grade=1` como los planes
-nacionales) y en `atlas_profiles.PLANS`. Lista propia del equipo, marcada como
-borrador sin revisión humana.
+`datos/plans/retos_lb/` (local y servidor). `scripts/plans/retos_lb.py` toma la
+hoja «Retos» (Eje → reto; texto = nombre + descripción) y escribe
+`policies.csv`, más `politicas_por_reto.json` (46 políticas con sus objetivos
+prioritarios; R02 no tiene ninguna) y `etapas.json` (ET1–ET6 y reglas de tipo
+de aporte). Plan `retos_lb` en `lb_plans` (Perú, `JUDGE_TEMPLATE`,
+`min_grade=1`) y en `atlas_profiles.PLANS`. Lista propia del equipo, marcada
+como borrador sin revisión humana.
+
+**Hecho:** cruce `ceplan_units.py --plan retos_lb` con PUCP y ECOTEC (~USD 0,84)
+y atlas reconstruido y publicado. Los 22 retos tienen vínculos claros (grado 2)
+en PUCP; los más delgados: R03 cárceles (9 claros), R01 delito (19), R16
+empleo (20). R02 acceso a la justicia: 116 vínculos pero solo 37 claros (el
+grado 1 parece generoso).
+
+**Etapas (en curso, solo procesamiento, sin tocar el frontend):**
+`scripts/analysis/etapas_units.py` clasifica cada vínculo **grado 2** unidad ↔
+reto en etapa principal (ET1–ET6), hasta 2 secundarias y tipo de aporte
+(instrumental / conceptual / ninguna), con cita literal. Juez: Llama 4
+Maverick. 3.117 vínculos (2.026 proyectos PUCP, 817 publicaciones PUCP, 124 +
+150 ECOTEC), ~USD 1,9 con Maverick (`--dry-run` lo estima).
+
+Piloto de 50 (`--sample 50 --seed 20261216`, en el servidor
+`salidas/topics/plans/retos_lb/etapas_muestra.csv`; v1 en
+`etapas_muestra_v1.csv`). v2 añade el bloque «COMO APLICARLAS» al prompt: ET1
+40 %, ET2 16 %, ET5 30 %, ninguna 14 %; ET3/ET4/ET6 en 0. Mejora la ET2 refleja
+de v1, pero tecnología industrial (recubrimiento de zinc, microinversor,
+cargadores de VE) sigue saliendo ET5 instrumental.
 
 **Pendiente, en orden:**
-1. Copiar el .xlsx a `datos/plans/retos_lb/` del servidor y correr
-   `scripts/plans/retos_lb.py`.
-2. Cruce: `ceplan_units.py --plan retos_lb` con PUCP y ECOTEC (llamadas al
-   LLM: avisar el costo antes). Luego `./scripts/analysis/rebuild_atlas.sh`.
-3. Más adelante, del mismo libro: etapa del ciclo (ET1–ET6) y tipo de aporte
-   por vínculo (hojas «Etapas» y «Tipo_aporte»), y el enlace fino con
-   objetivos y servicios de 46 políticas nacionales (hojas «Politicas» y
-   «Politicas_resumen»; R02 no tiene ninguna). La hoja «Leeme» cita un
+1. Decidir: (a) correr todo con Maverick (~USD 1,9); (b) probar Claude Haiku
+   4.5 en los mismos 50 (~USD 0,15; habría que añadir un `--model`) y, si
+   mejora, correr todo (~USD 8–9); (c) que Gabriel revise antes los 50.
+   Recomendado: (b).
+2. Corrida completa (escribe `08_retoslb_etapas.json` y
+   `retoslb_etapas_por_vinculo.csv` en cada corrida):
+   `python3 scripts/analysis/etapas_units.py --run projects=full-proj-20261018
+   --run publications_linked=publications_linked-20261018 --run
+   ecotec_projects=ecotec-proj-20261028 --run ecotec_publications=ecotec-pubs-20261028`.
+3. Servidor: `retos_lb.py` y `etapas_units.py` se copiaron por scp; antes del
+   próximo `git pull` hacer `git checkout scripts/plans/retos_lb.py && rm
+   scripts/analysis/etapas_units.py`.
+4. Más adelante: enlace fino con objetivos y servicios de las políticas (hoja
+   «Politicas»), y mostrar etapas en el atlas. La hoja «Leeme» cita un
    `DISENO_INSUMOS_HARVEY_v1.md` que no está en el repo.
 
 ## Plan de retos «Magnifica Humanitas» (encíclica): revisado a mano, falta registrarlo y cruzarlo — 2026-12-01
