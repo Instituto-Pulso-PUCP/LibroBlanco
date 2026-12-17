@@ -167,10 +167,7 @@ cargadores de VE) sigue saliendo ET5 instrumental.
    `python3 scripts/analysis/etapas_units.py --run projects=full-proj-20261018
    --run publications_linked=publications_linked-20261018 --run
    ecotec_projects=ecotec-proj-20261028 --run ecotec_publications=ecotec-pubs-20261028`.
-3. Servidor: `retos_lb.py` y `etapas_units.py` se copiaron por scp; antes del
-   próximo `git pull` hacer `git checkout scripts/plans/retos_lb.py && rm
-   scripts/analysis/etapas_units.py`.
-4. Más adelante: enlace fino con objetivos y servicios de las políticas (hoja
+3. Más adelante: enlace fino con objetivos y servicios de las políticas (hoja
    «Politicas»), y mostrar etapas en el atlas. La hoja «Leeme» cita un
    `DISENO_INSUMOS_HARVEY_v1.md` que no está en el repo.
 
