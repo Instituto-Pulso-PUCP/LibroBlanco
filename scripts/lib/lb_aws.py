@@ -326,7 +326,7 @@ class BedrockClient:
         return "".join(block.get("text", "") for block in payload.get("content", []))
 
     def converse(self, system: str, user: str, model_id: str,
-                 max_tokens: int = 2048) -> str:
+                 max_tokens: int = 2048, temperature: float | None = None) -> str:
         """Una respuesta de texto por la API Converse de Bedrock.
 
         A diferencia de ``complete`` (formato Messages de Anthropic), Converse
@@ -334,13 +334,20 @@ class BedrockClient:
         gpt-oss, GLM, Claude...), asi que sirve para comparar modelos sin una
         rama por familia. Los bloques de razonamiento que devuelven algunos
         modelos (gpt-oss, Qwen3) se descartan: solo se devuelve el texto final.
+
+        ``temperature`` None deja la del modelo (lo que usan los cruces
+        existentes); 0 la fija para que repetir la llamada de lo mismo.
         """
+        config = {"maxTokens": int(max_tokens)}
+        if temperature is not None:
+            config["temperature"] = float(temperature)
+
         def call():
             return self.runtime.converse(
                 modelId=model_id,
                 system=[{"text": system}],
                 messages=[{"role": "user", "content": [{"text": user}]}],
-                inferenceConfig={"maxTokens": int(max_tokens)},
+                inferenceConfig=config,
             )
         payload, stats = self._with_retries(model_id, call)
         usage = payload.get("usage", {})
