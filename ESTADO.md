@@ -126,6 +126,27 @@ el criterio viejo (409, 121 temas: `full-proj-409`), publicaciones sin filtro
 criterio intermedio title+abstract+keywords+proyecto-padre-409 (300, 85
 temas: `publications_linked-308`).
 
+## Plan «Objetivos de Desarrollo Sostenible» (107 metas, 16 ODS): cruzado y publicado — 2026-12-24
+
+Fuente: anexo oficial en español de A/RES/71/313 (UNSD,
+`Global-Indicator-Framework-after-2026-refinement-Spanish.xlsx`), en
+`datos/plans/ods/` (local y servidor). `scripts/plans/ods.py` escribe
+`metas.csv` (17 objetivos, 169 metas, con `ods_nombre`, `ods_enunciado`,
+`meta_texto`, `tipo`) y `policies.csv` (las 107 metas de resultado). Texto
+cruzado: «<meta>. ODS <n>: <enunciado>». Las 62 de medios de implementación
+(con letra, y todo el ODS 17) quedan fuera del cruce por genéricas. Plan `ods`
+en `lb_plans` (sin país, `JUDGE_TEMPLATE`, `min_grade=2`) y en
+`atlas_profiles.PLANS` (tercero en el selector, tras CEPLAN y PND).
+
+**Hecho:** cruce `ceplan_units.py --plan ods` con PUCP y ECOTEC (~USD 1,10) y
+atlas reconstruido y publicado. Unidades con alguna meta clara: proyectos PUCP
+1 037/1 189 (87 %), publicaciones PUCP 516/817 (63 %), ECOTEC 62/63 y 86/95.
+PUCP: 105 de 107 metas con vínculos claros; sin ninguno, 10.5 (mercados
+financieros mundiales) y 14.3 (acidificación de los océanos). Sin revisión
+manual de vínculos.
+
+**Pendiente con Gabriel:** metas u objetivos como hojas; dejar fuera el ODS 17.
+
 ## Plan «Retos del Libro Blanco» (22 retos, 5 ejes): cruzado y publicado; etapas en piloto — 2026-12-16
 
 Fuente: `Insumos_Atlas_etapas_v2.xlsx` (Gabriel Riega, 16-12-2026), en
