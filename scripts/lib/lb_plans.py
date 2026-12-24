@@ -21,6 +21,9 @@ lb_domains.Domain.plan es solo el plan por defecto del dominio.
   retos_lb     Retos del Libro Blanco (Peru): Eje -> reto (22). Lista propia del
                equipo, desde la hoja «Retos» de Insumos_Atlas_etapas, en
                datos/plans/retos_lb/policies.csv (scripts/plans/retos_lb.py).
+  ods          Objetivos de Desarrollo Sostenible (ONU): ODS -> meta (107 metas de
+               resultado de 169). Sin pais. Desde el anexo oficial en espanol de
+               A/RES/71/313, en datos/plans/ods/policies.csv (scripts/plans/ods.py).
 
 Anadir un plan = su policies.csv en datos/plans/<clave>/ (columnas abajo) y
 una entrada en PLANS con `load=_policies_csv_loader(plan_csv("<clave>"))`;
@@ -304,6 +307,35 @@ PLANS: dict[str, Plan] = {
                     "datos/plans/retos_lb/policies.csv",
         country="Peru", home_dataset="pucp",
         judge_feminine=False,
+    ),
+    # Metas de los ODS (ONU, Agenda 2030): texto oficial en espanol del anexo
+    # de A/RES/71/313 (datos/plans/ods/policies.csv, que escribe
+    # scripts/plans/ods.py). Solo las 107 metas de resultado: las de medios de
+    # implementacion (1.a..., todo el ODS 17) son genericas y quedan en
+    # metas.csv. Sin pais. Las metas son objetivos («reducir...», «garantizar...»),
+    # asi que usa JUDGE_TEMPLATE; min_grade=2 como los otros planes sin pais,
+    # hasta revisar una muestra de vinculos.
+    "ods": Plan(
+        key="ods", name="Objetivos de Desarrollo Sostenible",
+        load=_policies_csv_loader(plan_csv("ods")),
+        leaf="meta", leaves="metas",
+        level1="ODS", level1_long="Objetivo de Desarrollo Sostenible", level2="",
+        judge_leaf="meta",
+        judge_scope=("de los Objetivos de Desarrollo Sostenible (Agenda 2030 de las Naciones "
+                     "Unidas)"),
+        judge_header="METAS", judge_level2_tag="ods",
+        translate_system=(
+            "Traduces al ingles metas de los Objetivos de Desarrollo Sostenible de la Agenda 2030 "
+            "de las Naciones Unidas. Traduccion fiel y natural, sin resumir ni agregar nada. "
+            "Responde SOLO con un arreglo JSON de strings, uno por texto de entrada, en el mismo "
+            "orden."),
+        file_prefix="ods", leaf_slug="meta",
+        csv_columns=("ods", "nivel2", "meta"),
+        cache_dir=REPO_ROOT / "salidas" / "topics" / "plans" / "ods",
+        source_note="metas de resultado de los ODS, texto oficial en espanol del anexo de "
+                    "A/RES/71/313 (UNSD), datos/plans/ods/policies.csv",
+        country=None, home_dataset=None,
+        min_grade=2,
     ),
 }
 
