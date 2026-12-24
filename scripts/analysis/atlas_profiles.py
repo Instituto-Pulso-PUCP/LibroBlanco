@@ -61,6 +61,15 @@ PLANS = {
         "source": "del Plan Nacional de Desarrollo 2025-2029 del Ecuador",
         "validated_for": None, "validation": None,
     },
+    "ods": {
+        "name": "Objetivos de Desarrollo Sostenible", "short": "ODS",
+        "title": "Objetivos de Desarrollo Sostenible (Agenda 2030, Naciones Unidas)",
+        "tab": "Objetivos de Desarrollo Sostenible",
+        "cross": "las metas de los Objetivos de Desarrollo Sostenible", "level1_plural": "ODS",
+        "source": ("de las metas de resultado de los Objetivos de Desarrollo Sostenible (texto oficial "
+                   "en español de la Agenda 2030, anexo de la resolución A/RES/71/313 de la ONU)"),
+        "validated_for": None, "validation": None,
+    },
     "mit_airisk": {
         "name": "Repositorio de Riesgos de IA (MIT)", "short": "Riesgos IA",
         "title": "AI Risk Repository (MIT)",
