@@ -174,7 +174,7 @@
     Object.keys(C.units).forEach(function(u){
       C.units[u].forEach(function(r){
         var st = by[r[0]]; if (!st) return;
-        st.dots.push({id: u, g: r[1], t: (X.D.units[u] || {}).t || u});
+        st.dots.push({id: u, g: r[1], c: r[2], k: r[3], t: (X.D.units[u] || {}).t || u});
         if (r[1] === 2) st.n2++; else st.n1++;
       });
     });
@@ -341,6 +341,15 @@
     var box = el('section', 'card detail', null, view); box.id = 'detail';
     function pill(g){ return el('span', 'pill g' + g, g === 2 ? 'clara' : 'tangencial'); }
     function meta(u){ return [u.y || '', u.g || ''].filter(Boolean).join(' · '); }
+    // Las dos medidas del cruce (ceplan_units.py, lb_membership): contencion =
+    // cuanto de la unidad es el reto; contribucion = cuanto del reto aporta.
+    var C_LBL = 'Cuánto ' + (fem(noun) ? 'de la ' : 'del ') + noun + ' es este reto', K_LBL = 'Cuánto del reto aporta';
+    function qTable(parent, heads){
+      var wrap = el('div', 'tablewrap', null, parent), tbl = el('table', null, null, wrap);
+      var hr = el('tr', null, null, el('thead', null, null, tbl));
+      heads.forEach(function(x){ var th = el('th', x[1], x[0], hr); if (x[2]) el('span', 'hint', x[2], th); });
+      return el('tbody', null, null, tbl);
+    }
     if (sel.unit){
       var u = D.units[sel.unit] || {t: sel.unit};
       el('p', 'eyebrow', cap(noun), box);
@@ -349,15 +358,22 @@
       var rows = (C.units[sel.unit] || []).slice().sort(function(a, b){ return (b[1] - a[1]) || (b[2] - a[2]); });
       el('p', 'desc', rows.length ? 'Responde a ' + rows.length + ' ' + (rows.length === 1 ? 'reto' : 'retos') + ':' :
         'No tiene relación con ningún reto del ' + PL.name + '.', box);
-      var ul = el('ul', 'links', null, box);
+      if (!rows.length) return;
+      var maxKu = rows.reduce(function(m, r){ return Math.max(m, r[3]); }, 0.0001);
+      var tbu = qTable(box, [['Reto'], ['Relación'], [C_LBL, 'c', 'barra sobre 100 %'],
+                             [K_LBL, 'k', 'a escala del mayor de la tabla']]);
       rows.forEach(function(r){
         var s = C.subs[r[0]]; if (!s) return;
-        var li = el('li', null, null, ul);
-        li.appendChild(pill(r[1]));
-        var b = el('button', 'linkish', s.l, li); b.type = 'button';
+        var tr = el('tr', null, null, tbu), td = el('td', null, null, tr);
+        var b = el('button', 'linkish', s.l, td); b.type = 'button';
         b.addEventListener('click', function(){ selectReto(r[0]); });
-        el('span', 'unit-meta', C.on[s.o] || s.o, li);
+        el('span', 'unit-meta', C.on[s.o] || s.o, td);
+        el('td', null, null, tr).appendChild(pill(r[1]));
+        tr.appendChild(barCell('c', r[2], 1)); tr.appendChild(barCell('k', r[3], maxKu));
       });
+      el('p', 'note', 'La primera barra suma 100 % en ' + (fem(noun) ? 'esta ' : 'este ') + noun + ': es cómo se reparte ' +
+        'entre los retos a los que responde. La segunda dice qué parte de todo el trabajo de ' + X.PF.label +
+        ' sobre cada reto viene de ' + (fem(noun) ? 'esta ' : 'este ') + noun + '.', box);
       return;
     }
     if (!sel.reto){
@@ -373,17 +389,22 @@
       el('p', 'note', (fem(noun) ? 'Ninguna ' : 'Ningún ') + noun + ' de ' + X.PF.label + ' responde a este reto.', box);
       return;
     }
-    var wrap = el('div', 'tablewrap', null, box), tbl = el('table', null, null, wrap);
-    var hr = el('tr', null, null, el('thead', null, null, tbl));
-    el('th', null, cap(noun), hr); el('th', null, 'Relación', hr);
-    var tb = el('tbody', null, null, tbl);
-    st.dots.forEach(function(d){
+    var dots = st.dots.slice().sort(function(a, b){ return (b.g - a.g) || (b.k - a.k); });
+    var maxKr = dots.reduce(function(m, d){ return Math.max(m, d.k); }, 0.0001);
+    var tb = qTable(box, [[cap(noun)], ['Relación'], [K_LBL, 'k', 'a escala del mayor de la tabla'],
+                          [C_LBL, 'c', 'barra sobre 100 %']]);
+    dots.forEach(function(d){
       var tr = el('tr', null, null, tb), td = el('td', null, null, tr), u = D.units[d.id] || {};
       var b = el('button', 'linkish', d.t, td); b.type = 'button';
       b.addEventListener('click', function(){ selectUnit(d.id); });
       if (meta(u)) el('span', 'unit-meta', meta(u), td);
       el('td', null, null, tr).appendChild(pill(d.g));
+      tr.appendChild(barCell('k', d.k, maxKr)); tr.appendChild(barCell('c', d.c, 1));
     });
+    el('p', 'note', 'La primera barra dice qué parte de todo el trabajo de ' + X.PF.label + ' sobre este reto viene de cada ' +
+      noun + ' (entre ' + (fem(noun) ? 'todas' : 'todos') + ' suman 100 %). La segunda, cuánto de ' + (fem(noun) ? 'esa ' : 'ese ') +
+      noun + ' se dedica a este reto: ' + (fem(noun) ? 'la' : 'el') + ' que más aporta no es siempre ' +
+      (fem(noun) ? 'la' : 'el') + ' que más se dedica.', box);
   }
 
 
